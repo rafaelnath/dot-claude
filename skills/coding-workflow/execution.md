@@ -46,9 +46,27 @@ Once the part passes the pre-review gate:
 ## Commits
 Don't commit while working on a part. Commit only after the pre-review gate and the review loop pass.
 - **Atomic:** each commit is one logical change, never mixes parts, and builds with its tests passing on its own.
-- **Verify each commit:** stage only that commit's changes, set the rest aside with `git stash push --keep-index -u`, run the build and relevant tests, commit, then `git stash pop`. To stage part of a file, apply a patch to the index with `git apply --cached` (interactive `git add -p` isn't available).
+- **Verify each commit:** stage only that commit's changes, by file name, and confirm with `git status --porcelain` that nothing outside the scope check is staged. If it shows no unstaged or untracked files, run the build and relevant tests in place, then commit. If it shows any, check the staged changes as described below, then commit. Also run `git status --porcelain --ignored` once per part, in case a file the change needs is ignored. To stage part of a file, apply a patch to the index with `git apply --cached` (interactive `git add -p` isn't available).
 - **If a change can't stand alone** (it doesn't build without another change in the same part), combine the two into one commit.
 - **After the PR is open:** address feedback with new atomic commits, run through the review loop scoped to those commits. Never amend.
+
+### Checking staged changes
+Check exactly what is staged in a temporary worktree, so the rest of your changes stay where they are. Don't set changes aside with git's stash: every worktree of a repo shares it, so parallel sessions can apply each other's changes.
+
+```sh
+check=$(git commit-tree "$(git write-tree)" -p HEAD -m check)
+dir=$(mktemp -d)
+git worktree add --detach "$dir" "$check"
+echo "$dir"
+```
+
+Shell variables don't carry over between tool calls, so use the printed path from here on. In that folder, run the project's setup (e.g. `npm ci`, or the plan's worktree setup), the build and the relevant tests. It has only tracked files, so copy in any gitignored ones the build needs, such as `.env`, from your own worktree. A failure caused by a missing file is a setup problem, not a problem with the change. Then remove it, whether they passed or failed; `--force` is fine here because the folder is throwaway:
+
+```sh
+git worktree remove --force <printed path>
+```
+
+If the check fails, fix what's staged and check again before committing.
 
 ### Commit messages
 Conventional Commits: `<type>(<scope>): <summary>`
