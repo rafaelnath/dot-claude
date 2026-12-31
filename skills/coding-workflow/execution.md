@@ -2,6 +2,16 @@
 
 Follow these in order: branch, implement, pre-review gate, review loop, commits, PR, then stop.
 
+## Parts assigned by Zosia
+Zosia is the manager agent. She assigns plan parts to workers, which run in parallel, each in its own worktree. If she assigned your part, these rules replace the matching ones below:
+- **Branch:** your worktree is already on its `<type>/<slug>` branch. Use it; don't create another. If it isn't on the branch she named, stop and tell her. Uncommitted changes are expected only when she says you're continuing earlier work; otherwise stop and tell her.
+- **Base:** wherever this workflow uses the base branch for a diff or a test, use the exact base commit she gives you. The local base branch can be out of date. The PR still targets the base branch.
+- **Plan:** read it from the absolute path she gives you. Never edit it; report progress to her and she updates the status.
+- **Questions:** wherever this workflow says to stop and ask the user, send the question to Zosia and end your turn. Hard stops (see SKILL.md) are the exception: only the user can approve those, in your own terminal. First tell Zosia you're blocked on a hard stop, so she can send the user to you. Then ask in your terminal and end your turn.
+- **One part, one PR:** each part gets its own branch and PR, even when the user approved several together.
+- **Unfinished review findings:** if critical or important findings remain after round 3, report them to Zosia, leave the work uncommitted, and stop. She can move the part to a stronger model or ask the user.
+- **After the PR:** report it to Zosia and stop. Don't start another part.
+
 ## Branch
 - Before branching, run `git status --porcelain`. If anything is uncommitted, stop and ask the user how to handle it.
 - Branch from the plan's base branch (for a small task or the user's own changes: the branch the user is on), unless the user chose to branch from a dependency's branch: `<type>/<short-slug>` (e.g. `fix/RBM-17-null-sku`), where `<type>` is one of the commit types below.
@@ -14,13 +24,17 @@ Implement each part yourself in the current session. Use an implementer subagent
 
 ## Plan status
 For a plan part (small tasks have no plan file):
-- The plan lives at `.claude/plans/YYYY-MM-DD-<topic>.md` in the repo.
+- The plan lives at `.claude/plans/YYYY-MM-DD-<topic>.md` in the repo. Zosia's plans live in `~/Documents/work/.claude/plans/<repo>/` instead.
 - To resume, read the plan file, check each open PR's state with `gh pr view` (merged state isn't recorded in the file), and take the part(s) the user names.
 - Update the part's status line as it moves:
   - `pending`
   - `in progress (<branch>)`: when the part starts
   - `PR #<n> open (<branch>)`: when its PR opens
   - `dropped (<reason>)`: only when the user says so
+- In Zosia's plans, Zosia updates the status of the parts she assigns; her workers never do. A session the user asks directly to do a part updates that part's status itself, so she doesn't start it again. If the part's status is anything other than `pending`, stop and ask first. Zosia records `merged` for every part, whoever did it. These plans also use:
+  - `in progress (<branch>, <terminal>)`: instead of the form above
+  - `needs input (<branch>, <terminal>: <question>)`: when the part waits for the user
+  - `merged (#<n>)`: when the PR is merged and its worktree removed
 
 ## Pre-review gate
 Before review, check the part against its plan entry (for a small task: the scope boundary and "done when" stated at triage; for the user's own changes: their changed files, and the build plus relevant tests). Both results go in the PR description:
@@ -46,9 +60,27 @@ Once the part passes the pre-review gate:
 ## Commits
 Don't commit while working on a part. Commit only after the pre-review gate and the review loop pass.
 - **Atomic:** each commit is one logical change, never mixes parts, and builds with its tests passing on its own.
-- **Verify each commit:** stage only that commit's changes, set the rest aside with `git stash push --keep-index -u`, run the build and relevant tests, commit, then `git stash pop`. To stage part of a file, apply a patch to the index with `git apply --cached` (interactive `git add -p` isn't available).
+- **Verify each commit:** stage only that commit's changes, by file name, and confirm with `git status --porcelain` that nothing outside the scope check is staged. If it shows no unstaged or untracked files, run the build and relevant tests in place, then commit. If it shows any, check the staged changes as described below, then commit. Also run `git status --porcelain --ignored` once per part, in case a file the change needs is ignored. To stage part of a file, apply a patch to the index with `git apply --cached` (interactive `git add -p` isn't available).
 - **If a change can't stand alone** (it doesn't build without another change in the same part), combine the two into one commit.
 - **After the PR is open:** address feedback with new atomic commits, run through the review loop scoped to those commits. Never amend.
+
+### Checking staged changes
+Check exactly what is staged in a temporary worktree, so the rest of your changes stay where they are. Don't set changes aside with git's stash: every worktree of a repo shares it, so parallel sessions can apply each other's changes.
+
+```sh
+check=$(git commit-tree "$(git write-tree)" -p HEAD -m check)
+dir=$(mktemp -d)
+git worktree add --detach "$dir" "$check"
+echo "$dir"
+```
+
+Shell variables don't carry over between tool calls, so use the printed path from here on. In that folder, run the project's setup (e.g. `npm ci`, or the plan's worktree setup), the build and the relevant tests. It has only tracked files, so copy in any gitignored ones the build needs, such as `.env`, from your own worktree. A failure caused by a missing file is a setup problem, not a problem with the change. Then remove it, whether they passed or failed; `--force` is fine here because the folder is throwaway:
+
+```sh
+git worktree remove --force <printed path>
+```
+
+If the check fails, fix what's staged and check again before committing.
 
 ### Commit messages
 Conventional Commits: `<type>(<scope>): <summary>`

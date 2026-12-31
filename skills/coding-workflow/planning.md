@@ -13,5 +13,12 @@ Each part states its scope boundary (files and modules in and out), its dependen
 - Fold setup, config and docs work into the part that needs it instead of making it a separate part.
 - As a backstop, a part over about 5 files or about 300 changed lines needs a reason not to be split. Exclude test files from both counts.
 
+## Plans written by Zosia
+Zosia, the manager agent, runs parts in parallel. For her plans:
+- **No plan mode:** she writes the spec and plan directly to `~/Documents/work/.claude/plans/<repo>/`, as `YYYY-MM-DD-<topic>-spec.md` and `YYYY-MM-DD-<topic>.md`. `<repo>` is the main checkout's folder name. The user approves them in chat.
+- **Header:** also records the worktree setup, the commands a fresh checkout needs. Worktrees don't contain gitignored files such as `.env`, so ask the user how to handle those.
+- **Model:** each part names Sonnet or Opus, with a one-line reason.
+- **Schedule:** the plan lists which parts can run side by side and which must wait, and why. Parts that share a file never run together.
+
 ## Interfaces between parts
 A part that depends on another part names the exact contract it uses from it (e.g. "uses `SkuService.findBySku(String) → Optional<Sku>` from Part 2"), and the part providing it lists the same under "Produces". Independent parts skip this. If review would change a contract, stop and ask.

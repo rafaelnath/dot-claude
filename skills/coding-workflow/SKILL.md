@@ -32,13 +32,15 @@ Otherwise, plan first: read [planning.md](planning.md).
 
 Before starting any plan part, read [execution.md](execution.md). Start a part only when the user names it.
 
+When Zosia, the manager agent, runs the plan, "run the plan" from the user names every part in it, and she starts each one when it's ready, on its own branch with its own PR. Approving a plan isn't enough on its own. Workers she starts also follow "Parts assigned by Zosia" in execution.md.
+
 ## Committing the user's own changes
 
 When the user asks to commit, push, or open a PR for changes they made themselves, skip triage. Their changed files are the scope boundary, and "done when" is the build and relevant tests passing. Read [execution.md](execution.md) and follow it from Branch, skipping implement. The uncommitted-changes check before branching doesn't apply to these changes.
 
 ## Feedback on an open PR
 
-When the user asks to address feedback on an open PR, check out its branch, read [execution.md](execution.md) and follow "After the PR is open" under Commits, then push. Don't create a new branch or PR.
+When the user asks to address feedback on an open PR, check out its branch (if `git worktree list` shows it's already checked out in a worktree, work there instead, once no other session is working in it; a worker Zosia assigned to the feedback is already in the right place), read [execution.md](execution.md) and follow "After the PR is open" under Commits, then push. Don't create a new branch or PR.
 
 ## Ask vs decide
 
